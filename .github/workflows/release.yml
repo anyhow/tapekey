@@ -1,0 +1,37 @@
+name: Release
+
+# Build and publish downloadable binaries whenever a version tag is pushed:
+#
+#     git tag v0.2.0 && git push origin v0.2.0
+#
+# The job cross-compiles via `make release` and attaches the binaries to a
+# GitHub Release for that tag. No third-party actions beyond GitHub's own;
+# the upload uses `gh`, which is pre-installed on the runner.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write          # let the built-in token create the Release + upload assets
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0    # full history + tags so the Makefile's `git describe` resolves the version
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.3'
+
+      - name: Cross-compile release binaries
+        run: make release
+
+      - name: Create the GitHub Release and upload the binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
